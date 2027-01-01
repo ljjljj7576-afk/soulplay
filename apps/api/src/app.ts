@@ -4,6 +4,8 @@ import { ZodError } from 'zod';
 import { ApiError } from './errors.ts';
 import { config } from './config.ts';
 import { publicRoutes } from './routes/public.ts';
+import { authRoutes } from './routes/auth.ts';
+import { adminRoutes } from './routes/admin.ts';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const app = Fastify({ logger: opts.logger ?? true, bodyLimit: 1024 * 1024, trustProxy: true });
@@ -44,5 +46,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   });
 
   await app.register(publicRoutes, { prefix: '/api/v1' });
+  await app.register(authRoutes, { prefix: '/api/v1' });
+  await app.register(adminRoutes, { prefix: '/api/v1/admin' });
   return app;
 }

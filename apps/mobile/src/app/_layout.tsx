@@ -1,4 +1,4 @@
-/** 根布局：字体 → 远程配置 → 多语言 → 强制更新检查 → 页面 */
+/** 根布局：字体 → 远程配置 → 多语言 → 强制更新检查 → 登录状态 → 页面 */
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -8,6 +8,7 @@ import Constants from 'expo-constants';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConfigProvider, versionLess } from '../lib/config';
 import { I18nProvider, useI18n } from '../i18n';
+import { SessionProvider } from '../lib/session';
 import { Txt } from '../components/Txt';
 import { colors } from '../lib/theme';
 
@@ -22,7 +23,14 @@ export default function RootLayout() {
           <I18nProvider enabled={cfg.languages.enabled} defaultLang={cfg.languages.default}>
             {versionLess(Constants.expoConfig?.version ?? '0.0.0', cfg.app.minVersion)
               ? <ForceUpdate apkUrl={cfg.app.apkUrl} />
-              : <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />}
+              : (
+                <SessionProvider>
+                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+                  </Stack>
+                </SessionProvider>
+              )}
           </I18nProvider>
         )}
       </ConfigProvider>
