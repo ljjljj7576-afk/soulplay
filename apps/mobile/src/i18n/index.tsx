@@ -5,7 +5,6 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getLocales } from 'expo-localization';
 import km from './km';
 import zh from './zh';
 import en from './en';
@@ -33,7 +32,7 @@ export function pickText(field: Record<string, string> | undefined, lang: string
 type Ctx = { lang: string; setLang: (l: string) => void; t: typeof translate extends (l: string, ...a: infer A) => string ? (...a: A) => string : never };
 const I18nCtx = createContext<Ctx | null>(null);
 
-/** enabled = 后台开启的语言；第一次打开：系统语言在 enabled 里就用系统语言，否则用后台默认语言 */
+/** enabled = 后台开启的语言；第一次打开用后台默认语言（高棉语），在「我的 → 语言」里可以换 */
 export function I18nProvider({ children, enabled, defaultLang }: { children: ReactNode; enabled: string[]; defaultLang: string }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -45,8 +44,7 @@ export function I18nProvider({ children, enabled, defaultLang }: { children: Rea
   const lang = useMemo(() => {
     const ok = (l: string | null | undefined) => !!l && enabled.includes(l) && !!dicts[l];
     if (ok(chosen)) return chosen as string;
-    const sys = getLocales()[0]?.languageCode;
-    if (!chosen && ok(sys)) return sys as string;
+    // 没选过：一律用后台默认语言（高棉语为主）。柬埔寨很多手机系统语言是英文，不能跟系统走
     return ok(defaultLang) ? defaultLang : FALLBACK;
   }, [chosen, enabled, defaultLang]);
 

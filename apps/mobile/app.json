@@ -23,7 +23,12 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "name": "SoulPlay",
+      "themeColor": "#0b0b10",
+      "backgroundColor": "#0b0b10"
     },
     "plugins": [
       "expo-video",
@@ -33,6 +38,9 @@
     ],
     "extra": {
       "apiBase": "https://play-api.soulframe.com.ai/api/v1"
+    },
+    "experiments": {
+      "baseUrl": "/play"
     }
   }
 }

@@ -28,7 +28,7 @@ async function request(method: string, path: string, body?: unknown, extra: Reco
 }
 
 async function parse<T>(res: Response): Promise<T> {
-  const body = await res.json().catch(() => null);
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = body?.error ?? {};
     throw new ApiError(e.code ?? 'HTTP_' + res.status, e.message_key ?? 'errors.internal', res.status, e.details);
@@ -46,4 +46,6 @@ export const api = {
   get: async <T>(path: string) => parse<T>(await request('GET', path)),
   post: async <T>(path: string, body?: unknown) => parse<T>(await request('POST', path, body ?? {})),
   patch: async <T>(path: string, body: unknown) => parse<T>(await request('PATCH', path, body)),
+  put: async <T>(path: string) => parse<T>(await request('PUT', path)),
+  del: async <T>(path: string) => parse<T>(await request('DELETE', path)),
 };

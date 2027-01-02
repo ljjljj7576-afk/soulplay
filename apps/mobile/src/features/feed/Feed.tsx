@@ -1,64 +1,114 @@
 /**
- * 首页竖屏滑动：一屏一条，只有当前这一条在播放，上下相邻的预先加载。
- * 每 feedEvery 条插一个广告位（后台设置，0 = 关闭）。广告联盟第二步接入，现在先占位。
+ * 首页：顶部「追剧 / 各分类 / 推荐」，每个都是竖屏一屏一部剧的刷剧流（从第 1 集开始播，追剧接着上次看）。
+ * 只有当前这一条在播放；相邻的提前拿好播放地址。
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions, type ListViewToken } from 'react-native';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ListViewToken } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from 'expo-router/tabs';
+import { Fade } from '../../components/Fade';
+import { Icon } from '../../components/Icon';
 import { Txt } from '../../components/Txt';
-import { colors } from '../../lib/theme';
-import { useConfig } from '../../lib/config';
 import { pickText, useI18n } from '../../i18n';
-import { DEMO_FEED, type FeedItem } from './demo';
-
-type Row = { kind: 'video'; item: FeedItem } | { kind: 'ad'; id: string };
-
-/** 把广告位插进列表：每 every 条视频后面插 1 条 */
-export function withAds(items: FeedItem[], every: number): Row[] {
-  const out: Row[] = [];
-  items.forEach((item, i) => {
-    out.push({ kind: 'video', item });
-    if (every > 0 && (i + 1) % every === 0) out.push({ kind: 'ad', id: `ad-${i}` });
-  });
-  return out;
-}
+import { useConfig } from '../../lib/config';
+import { playApi, usePaged, type FeedItem } from '../../lib/play';
+import { useSession } from '../../lib/session';
+import { colors } from '../../lib/theme';
+import { FeedCard } from './FeedCard';
 
 export function Feed() {
+  const { t, lang } = useI18n();
+  const cfg = useConfig();
+  const insets = useSafeAreaInsets();
+  const tabs = [{ id: 'follow', label: t('feed.tabFollow') }, ...cfg.categories.map((c) => ({ id: c.id, label: pickText(c.name, lang) })), { id: 'recommend', label: t('feed.tabRecommend') }];
+  const [tab, setTab] = useState('recommend');
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <FeedList key={tab} tab={tab} />
+      <Fade height={insets.top + 80} to="top" max={0.55} style={{ top: 0 }} />
+      <View style={[s.tabs, { paddingTop: insets.top + 4 }]} pointerEvents="box-none">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={s.tabRow}>
+          {tabs.map((x) => (
+            <Pressable key={x.id} onPress={() => setTab(x.id)} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: tab === x.id }}>
+              <Txt bold={tab === x.id} size={lang === 'km' ? 14 : 15} color={tab === x.id ? '#fff' : 'rgba(255,255,255,0.72)'} style={s.shadow} numberOfLines={1}>{x.label}</Txt>
+              <View style={[s.underline, tab === x.id && { backgroundColor: '#fff' }]} />
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Pressable onPress={() => router.push('/search')} style={s.search} hitSlop={10} accessibilityLabel={t('search.title')}>
+          <Icon name="search" size={22} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function FeedList({ tab }: { tab: string }) {
+  const { t } = useI18n();
+  const { me, ready } = useSession();
   const { height: winH } = useWindowDimensions();
   const tabH = useBottomTabBarHeight();
   const h = winH - tabH;
-  const cfg = useConfig();
   const focused = useIsFocused();
-  const rows = useMemo(() => withAds(DEMO_FEED, cfg.ads.feedEvery), [cfg.ads.feedEvery]);
+  const needLogin = tab === 'follow' && ready && !me;
+  const { items, setItems, loading, error, refresh, next } = usePaged<FeedItem>((p) => (needLogin ? Promise.resolve({ items: [], page: 0, hasMore: false }) : playApi.feed(tab, p)), [tab, needLogin, me?.id]);
   const [active, setActive] = useState(0);
+  const list = useRef<FlatList<FeedItem>>(null);
+
+  // 回到首页时刷新「追剧」（可能在别处加了追剧）
+  useEffect(() => { if (focused && tab === 'follow' && me) void refresh(); }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onViewable = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const v = viewableItems.find((x) => x.isViewable);
     if (v?.index != null) setActive(v.index);
   }).current;
 
-  const renderItem = useCallback(({ item, index }: { item: Row; index: number }) => (
-    <View style={{ height: h }}>
-      {item.kind === 'ad'
-        ? <AdSlot />
-        : <VideoCard item={item.item} playing={focused && index === active} preload={Math.abs(index - active) === 1} />}
-    </View>
-  ), [h, active, focused]);
+  const patch = useCallback((id: string, fn: (x: FeedItem) => FeedItem) => setItems((old) => old.map((x) => (x.series.id === id ? fn(x) : x))), [setItems]);
 
+  if (needLogin) {
+    return (
+      <View style={[s.empty, { height: h }]}>
+        <Icon name="star" size={40} color={colors.sub} />
+        <Txt size={15} color={colors.sub} style={{ textAlign: 'center' }}>{t('feed.followLogin')}</Txt>
+        <Pressable style={s.btn} onPress={() => router.push('/login')}><Txt bold>{t('me.login')}</Txt></Pressable>
+      </View>
+    );
+  }
+  if (!items.length) {
+    return (
+      <View style={[s.empty, { height: h }]}>
+        {loading ? <ActivityIndicator color="#fff" /> : (
+          <>
+            <Txt size={15} color={colors.sub} style={{ textAlign: 'center' }}>{error ? t(error.messageKey) : t(tab === 'follow' ? 'feed.followEmpty' : 'feed.empty')}</Txt>
+            <Pressable style={s.btn} onPress={() => void refresh()}><Txt bold>{t('common.retry')}</Txt></Pressable>
+          </>
+        )}
+      </View>
+    );
+  }
   return (
     <FlatList
-      data={rows}
-      keyExtractor={(r) => (r.kind === 'ad' ? r.id : r.item.id)}
-      renderItem={renderItem}
+      ref={list}
+      data={items}
+      keyExtractor={(x) => x.series.id}
+      renderItem={({ item, index }) => (
+        <View style={{ height: h }}>
+          <FeedCard
+            item={item} active={focused && index === active} near={Math.abs(index - active) === 1}
+            onPatch={(fn) => patch(item.series.id, fn)}
+            onEnded={() => { if (index + 1 < items.length) list.current?.scrollToIndex({ index: index + 1, animated: true }); }}
+          />
+        </View>
+      )}
       pagingEnabled
       showsVerticalScrollIndicator={false}
       decelerationRate="fast"
       getItemLayout={(_, i) => ({ length: h, offset: h * i, index: i })}
       onViewableItemsChanged={onViewable}
       viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+      onEndReached={next}
+      onEndReachedThreshold={2}
       windowSize={3}
       initialNumToRender={2}
       maxToRenderPerBatch={2}
@@ -68,49 +118,14 @@ export function Feed() {
   );
 }
 
-/** 只有当前条 / 相邻条才创建播放器，其余只显示占位，省内存和流量 */
-const VideoCard = memo(function VideoCard({ item, playing, preload }: { item: FeedItem; playing: boolean; preload: boolean }) {
-  if (!playing && !preload) return <CardInfo item={item} />;
-  return <LivePlayer item={item} playing={playing} />;
-});
-
-function LivePlayer({ item, playing }: { item: FeedItem; playing: boolean }) {
-  const player = useVideoPlayer(item.videoUrl, (p) => { p.loop = true; });
-  useEffect(() => { if (playing) player.play(); else player.pause(); }, [playing, player]);
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
-      <CardInfo item={item} />
-    </View>
-  );
-}
-
-function CardInfo({ item }: { item: FeedItem }) {
-  const { t, lang } = useI18n();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.info, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
-      <Txt size={11} color={colors.gold}>{t('feed.demo')}</Txt>
-      <View style={{ flex: 1 }} />
-      <Txt bold size={17}>{pickText(item.title, lang)}</Txt>
-      <Txt size={13} color={colors.sub}>{t('feed.episode', { n: item.episode })}</Txt>
-      <View style={styles.cta}><Txt bold size={14}>{t('feed.watchFull')}</Txt></View>
-    </View>
-  );
-}
-
-function AdSlot() {
-  const { t } = useI18n();
-  return (
-    <View style={styles.ad}>
-      <Txt size={12} color={colors.sub}>{t('feed.ad')}</Txt>
-      <Txt bold size={18}>{t('feed.adPlaceholder')}</Txt>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  info: { ...StyleSheet.absoluteFill, padding: 16, paddingBottom: 20 },
-  cta: { marginTop: 10, alignSelf: 'flex-start', backgroundColor: colors.brand, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 6 },
-  ad: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, gap: 6 },
+const s = StyleSheet.create({
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.28)' },
+  tabs: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  tabRow: { flexGrow: 1, flexDirection: 'row', gap: 14, alignItems: 'flex-end', justifyContent: 'center', paddingLeft: 12, paddingRight: 8 },
+  tab: { alignItems: 'center', paddingHorizontal: 2 },
+  underline: { width: 18, height: 3, borderRadius: 2, marginTop: 2, backgroundColor: 'transparent' },
+  shadow: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  search: { paddingHorizontal: 12, paddingBottom: 4 },
+  empty: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32, backgroundColor: colors.bg },
+  btn: { backgroundColor: colors.brand, borderRadius: 22, paddingHorizontal: 24, paddingVertical: 8 },
 });

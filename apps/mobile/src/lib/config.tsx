@@ -14,15 +14,20 @@ export type RemoteConfig = {
   unlock: { defaultFreeEpisodes: number; defaultEpisodeCredits: number; adUnlockEpisodes: number; dailyAdUnlockCap: number };
   ads: { feedEvery: number; splash: boolean; pause: boolean; rewarded: boolean; admob: Record<string, string | boolean> };
   vip: { plans: { id: string; days: number; credits: number; name: Localized }[] };
+  categories: { id: string; name: Localized }[];
   app: { latestVersion: string; minVersion: string; apkUrl: string; rechargeUrl: string; announcement: Localized; termsUrl: string; privacyUrl: string };
 };
 
 /** 服务器连不上、又没有缓存时用的默认值（和服务端默认值保持一致） */
 export const DEFAULT_CONFIG: RemoteConfig = {
-  languages: { default: 'km', enabled: ['km'] },
+  languages: { default: 'km', enabled: ['km', 'zh', 'en'] },
   unlock: { defaultFreeEpisodes: 5, defaultEpisodeCredits: 30, adUnlockEpisodes: 1, dailyAdUnlockCap: 20 },
   ads: { feedEvery: 6, splash: true, pause: false, rewarded: true, admob: { enabled: false } },
   vip: { plans: [] },
+  categories: [
+    { id: 'ai_live', name: { km: 'រឿង AI តួពិត', zh: 'AI 真人剧', en: 'AI Live-action' } },
+    { id: 'ai_anime', name: { km: 'រឿងគំនូរ AI', zh: 'AI 漫剧', en: 'AI Animation' } },
+  ],
   app: {
     latestVersion: '1.0.0', minVersion: '1.0.0', apkUrl: '', rechargeUrl: 'https://soulframe.com.ai/ai-video/?recharge=1', announcement: {},
     termsUrl: 'https://soulframe.com.ai/play/terms', privacyUrl: 'https://soulframe.com.ai/play/privacy',
