@@ -8,27 +8,28 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiGet } from './api';
 
 export type Localized = Record<string, string>;
+/** 和 SoulFrame 服务端 GET /play/config（lib/playSettings.ts）的返回一致；价格单位都是 SoulFrame 积分（1 积分 = 0.01 美元） */
 export type RemoteConfig = {
   languages: { default: string; enabled: string[] };
-  unlock: { defaultFreeEpisodes: number; defaultEpisodeCoins: number; adUnlockEpisodes: number; dailyAdUnlockCap: number };
+  unlock: { defaultFreeEpisodes: number; defaultEpisodeCredits: number; adUnlockEpisodes: number; dailyAdUnlockCap: number };
   ads: { feedEvery: number; splash: boolean; pause: boolean; rewarded: boolean; admob: Record<string, string | boolean> };
-  store: {
-    vipPlans: { id: string; days: number; usd: number; name: Localized; storeProductId: string }[];
-    coinPacks: { id: string; coins: number; bonus: number; usd: number; storeProductId: string }[];
-  };
-  app: { latestVersion: string; minVersion: string; apkUrl: string; announcement: Localized; termsUrl: string; privacyUrl: string };
+  vip: { plans: { id: string; days: number; credits: number; name: Localized }[] };
+  app: { latestVersion: string; minVersion: string; apkUrl: string; rechargeUrl: string; announcement: Localized; termsUrl: string; privacyUrl: string };
 };
 
-/** 和服务端 lib/settings.ts 的默认值保持一致 */
+/** 服务器连不上、又没有缓存时用的默认值（和服务端默认值保持一致） */
 export const DEFAULT_CONFIG: RemoteConfig = {
   languages: { default: 'km', enabled: ['km'] },
-  unlock: { defaultFreeEpisodes: 5, defaultEpisodeCoins: 30, adUnlockEpisodes: 1, dailyAdUnlockCap: 20 },
+  unlock: { defaultFreeEpisodes: 5, defaultEpisodeCredits: 30, adUnlockEpisodes: 1, dailyAdUnlockCap: 20 },
   ads: { feedEvery: 6, splash: true, pause: false, rewarded: true, admob: { enabled: false } },
-  store: { vipPlans: [], coinPacks: [] },
-  app: { latestVersion: '1.0.0', minVersion: '1.0.0', apkUrl: '', announcement: {}, termsUrl: 'https://soulframe.com.ai/play/terms', privacyUrl: 'https://soulframe.com.ai/play/privacy' },
+  vip: { plans: [] },
+  app: {
+    latestVersion: '1.0.0', minVersion: '1.0.0', apkUrl: '', rechargeUrl: 'https://soulframe.com.ai/ai-video/?recharge=1', announcement: {},
+    termsUrl: 'https://soulframe.com.ai/play/terms', privacyUrl: 'https://soulframe.com.ai/play/privacy',
+  },
 };
 
-const CACHE_KEY = 'sp.config.v1';
+const CACHE_KEY = 'sp.config.v2'; // v2：接入 SoulFrame 后字段变了，旧缓存作废
 const Ctx = createContext<RemoteConfig>(DEFAULT_CONFIG);
 
 export function ConfigProvider({ children }: { children: (cfg: RemoteConfig) => ReactNode }) {
@@ -39,7 +40,7 @@ export function ConfigProvider({ children }: { children: (cfg: RemoteConfig) => 
     let alive = true;
     const refresh = async () => {
       try {
-        const r = await apiGet<RemoteConfig>('/config', etag);
+        const r = await apiGet<RemoteConfig>('/play/config', etag);
         if (!alive || r.notModified || !r.data) return;
         etag = r.etag;
         const merged = { ...DEFAULT_CONFIG, ...r.data };

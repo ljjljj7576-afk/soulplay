@@ -1,4 +1,4 @@
-/** 登录：邮箱 → 验证码（60 秒后可重发）。Google / Facebook 登录第二步接入 */
+/** 登录：SoulFrame 账号（邮箱 → 验证码，60 秒后可重发）。和 SoulFrame 网页是同一个账号、同一个积分钱包 */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -28,7 +28,7 @@ export default function LoginScreen() {
     return () => clearTimeout(id);
   }, [wait]);
 
-  const errText = (e: unknown) => (e instanceof ApiError ? t(e.messageKey, { left: String(e.details?.left ?? '') }) : t('errors.internal'));
+  const errText = (e: unknown) => (e instanceof ApiError ? t(e.messageKey, { left: String(e.details?.left ?? ''), sec: String(e.details?.sec ?? '') }) : t('errors.internal'));
 
   const onSend = async () => {
     const em = email.trim().toLowerCase();
@@ -45,7 +45,7 @@ export default function LoginScreen() {
     if (!/^\d{6}$/.test(code)) { setErr(t('login.badCode')); return; }
     setBusy(true); setErr('');
     try {
-      await login(email.trim().toLowerCase(), code, lang);
+      await login(email.trim().toLowerCase(), code);
       if (router.canGoBack()) router.back(); else router.replace('/');
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };

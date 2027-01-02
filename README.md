@@ -1,9 +1,9 @@
 # SoulPlay
 
-SoulFrame 旗下的短剧平台（高棉语为主），收费方式是广告 + 直接付费。
+SoulFrame 旗下的短剧 App（高棉语为主），收费方式是广告 + 积分付费。
 
-- `apps/api`：接口服务（Fastify + PostgreSQL）
+SoulPlay 是 SoulFrame 的一个功能模块：账号、积分钱包、管理后台都和 SoulFrame 共用，后端接口写在 SoulFrame 仓库（soulframe-ai-v2）里。本仓库只放 App 和文档。
+
 - `apps/mobile`：App（Expo / React Native，Android 优先）
-- `apps/admin`：管理后台网页（中 / 英 / 高棉语）
 - `docs/PLAN.md`：产品方案
 - `docs/HANDOFF.md`：开发文档和开发日志

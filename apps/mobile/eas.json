@@ -1,0 +1,13 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "apk": {
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_CHANNEL": "apk" }
+    },
+    "play": {
+      "android": { "buildType": "app-bundle" },
+      "env": { "EXPO_PUBLIC_CHANNEL": "play" }
+    }
+  }
+}
